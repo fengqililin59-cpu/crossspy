@@ -1,0 +1,115 @@
+// CrossSpy — PostgreSQL schema（PRD 第三章）
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique @db.VarChar(255)
+  name          String?   @db.VarChar(255)
+  clerkUserId   String?   @unique @map("clerk_user_id") @db.VarChar(255)
+  plan          String    @default("free") @db.VarChar(50)
+  planExpiresAt DateTime? @map("plan_expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  savedProducts      UserSavedProduct[]
+  listings           Listing[]
+  competitorMonitors CompetitorMonitor[]
+
+  @@map("users")
+}
+
+model Product {
+  id               String    @id @default(uuid()) @db.Uuid
+  platform         String    @db.VarChar(50)
+  asin             String?   @db.VarChar(50)
+  title            String
+  titleZh          String?   @map("title_zh")
+  price            Decimal?  @db.Decimal(10, 2)
+  currency         String    @default("USD") @db.VarChar(10)
+  salesRank        Int?      @map("sales_rank")
+  monthlySales     Int?      @map("monthly_sales")
+  rating           Decimal?  @db.Decimal(3, 2)
+  reviewCount      Int?      @map("review_count")
+  category         String?   @db.VarChar(255)
+  imageUrl         String?   @map("image_url")
+  productUrl       String?   @map("product_url")
+  trendScore       Int?      @map("trend_score")
+  competitionScore Int?      @map("competition_score")
+  profitScore      Int?      @map("profit_score")
+  tags             String[]  @default([])
+  scrapedAt        DateTime  @default(now()) @map("scraped_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  savedBy  UserSavedProduct[]
+  listings Listing[]
+
+  @@map("products")
+}
+
+model UserSavedProduct {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  note      String?
+  status    String   @default("watching") @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("user_saved_products")
+}
+
+model Listing {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  productId    String?  @map("product_id") @db.Uuid
+  platform     String?  @db.VarChar(50)
+  language     String?  @db.VarChar(10)
+  title        String?
+  bulletPoints String[] @default([]) @map("bullet_points")
+  description  String?
+  keywords     String[] @default([])
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("listings")
+}
+
+model CompetitorMonitor {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  productUrl       String    @map("product_url")
+  platform         String?   @db.VarChar(50)
+  lastPrice        Decimal?  @map("last_price") @db.Decimal(10, 2)
+  lastRank         Int?      @map("last_rank")
+  lastCheckedAt    DateTime? @map("last_checked_at")
+  alertOnPriceDrop Boolean   @default(true) @map("alert_on_price_drop")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  priceHistory PriceHistory[]
+
+  @@map("competitor_monitors")
+}
+
+model PriceHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  monitorId String   @map("monitor_id") @db.Uuid
+  price     Decimal? @db.Decimal(10, 2)
+  rank      Int?
+  checkedAt DateTime @default(now()) @map("checked_at")
+
+  monitor CompetitorMonitor @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+
+  @@map("price_history")
+}
